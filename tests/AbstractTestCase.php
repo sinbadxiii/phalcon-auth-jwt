@@ -28,6 +28,7 @@ abstract class AbstractTestCase extends TestCase
         parent::tearDown();
     }
 
+
     public function flushAll()
     {
         $_SERVER  = [];

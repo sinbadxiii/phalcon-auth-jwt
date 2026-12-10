@@ -71,7 +71,7 @@ class Blacklist
     {
         $exp = Helpers::timestamp($payload[Expiration::NAME]);
 
-        return Helpers::now()
+        return (int) Helpers::now()
             ->subMinute()
             ->diffInRealMinutes($exp);
     }
@@ -80,7 +80,7 @@ class Blacklist
     {
         $exp = Helpers::timestamp($payload[Expiration::NAME]);
 
-        return Helpers::now()
+        return (int) Helpers::now()
             ->subSecond()
             ->diffInRealSeconds($exp);
     }
