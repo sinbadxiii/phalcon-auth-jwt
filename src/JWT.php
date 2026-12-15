@@ -27,14 +27,24 @@ class JWT
         $this->parser = $parser;
     }
 
-    public function fromSubject(JWTSubject $subject): Token
+    /**
+     * Issue a token for the subject.
+     *
+     * Any claims are allowed, e.g. ['session_id' => $id, 'foo' => 'bar'].
+     * $claims are added only to this token and take precedence over claims
+     * previously set via claims()/customClaims().
+     */
+    public function fromSubject(JWTSubject $subject, array $claims = []): Token
     {
-        return $this->manager->tokenForSubject($subject, $this->customClaims);
+        return $this->manager->tokenForSubject(
+            $subject,
+            array_merge($this->customClaims, $claims)
+        );
     }
 
-    public function fromUser(JWTSubject $user): Token
+    public function fromUser(JWTSubject $user, array $claims = []): Token
     {
-        return $this->fromSubject($user);
+        return $this->fromSubject($user, $claims);
     }
 
     public function invalidate(): self

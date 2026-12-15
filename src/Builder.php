@@ -74,12 +74,16 @@ class Builder
 
     protected function getDefaultClaims(): array
     {
-        if ($key = array_search(Claims\Issuer::NAME, $this->defaultClaims)) {
-            $iss = Helpers::pull($this->defaultClaims, $key);
+        // Work on a copy: pulling from $this->defaultClaims would drop "iss"
+        // from every token issued after the first one in the same process.
+        $defaultClaims = $this->defaultClaims;
+
+        if (($key = array_search(Claims\Issuer::NAME, $defaultClaims, true)) !== false) {
+            $iss = Helpers::pull($defaultClaims, $key);
         }
 
         return array_merge(
-            $this->defaultClaims,
+            $defaultClaims,
             isset($iss) ? [$this->issClaim()] : [],
             $this->getTTL() !== null ? [$this->expClaim()] : []
         );

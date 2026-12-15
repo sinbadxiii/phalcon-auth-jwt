@@ -41,14 +41,17 @@ class JWTGuard implements GuardInterface, EventsAwareInterface
         $this->eventsManager = $eventsManager;
     }
 
-    public function attempt(array $credentials = [], $login = true)
+    /**
+     * @param array $claims Extra claims for the issued token (only when $login is true)
+     */
+    public function attempt(array $credentials = [], $login = true, array $claims = [])
     {
         $this->lastAttempted = $user = $this->adapter->findFirstByCredentials($credentials);
 
 //        $this->event(new JWTAttempt());
 
         if ($this->hasValidCredentials($user, $credentials)) {
-            return $login ? $this->login($user) : true;
+            return $login ? $this->login($user, $claims) : true;
         }
 
         return false;
@@ -59,11 +62,14 @@ class JWTGuard implements GuardInterface, EventsAwareInterface
         return !is_null($user) && $this->adapter->validateCredentials($user, $credentials);
     }
 
-    public function login(JWTSubject $user)
+    /**
+     * @param array $claims Extra claims for the issued token, e.g. ['session_id' => $sessionId]
+     */
+    public function login(JWTSubject $user, array $claims = [])
     {
 //        $this->event(new BeforeLogin());
 
-        $token = $this->jwt->fromUser($user);
+        $token = $this->jwt->fromUser($user, $claims);
 
          $this->setToken($token)->setUser($user);
 
@@ -238,11 +244,20 @@ class JWTGuard implements GuardInterface, EventsAwareInterface
         return false;
     }
 
-    public function tokenById($id)
+    /**
+     * Issue a token for the user with the given id without checking credentials.
+     *
+     * @param mixed $id
+     * @param array $claims Extra claims for this token, e.g. ['session_id' => $sessionId]
+     * @return Token|null
+     */
+    public function tokenById($id, array $claims = [])
     {
         if ($user = $this->adapter->findFirstById($id)) {
-            return $this->jwt->fromUser($user);
+            return $this->jwt->fromUser($user, $claims);
         }
+
+        return null;
     }
 
     /**

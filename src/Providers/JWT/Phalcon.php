@@ -22,7 +22,11 @@ use Phalcon\Encryption\Security\JWT\Builder;
 
 class Phalcon extends AbstractProvider
 {
-    protected Builder $builder;
+    /**
+     * Builder injected via constructor (mainly for tests). When null a fresh
+     * builder is created for every token, so claims never leak between tokens.
+     */
+    protected ?Builder $builder;
     protected Parser $parser;
     protected Hmac $signer;
 
@@ -36,9 +40,9 @@ class Phalcon extends AbstractProvider
         parent::__construct($secret, $algo, $keys);
 
         $this->signer = $this->getSigner();
-        $this->builder = $builder ?? new Builder($this->signer);
+        $this->builder = $builder;
 
-        $this->builder->setPassphrase($secret);
+        $this->builder?->setPassphrase($secret);
 
         $this->parser = $parser ?? new Parser();
     }
@@ -54,30 +58,35 @@ class Phalcon extends AbstractProvider
         'HS256' => 'sha256'
     ];
 
+    protected function newBuilder(): Builder
+    {
+        return $this->builder ?? (new Builder($this->signer))->setPassphrase($this->secret);
+    }
+
     public function encode(array $payload): string
     {
+        $builder = $this->newBuilder();
+
         if (!empty($payload[Audience::NAME])) {
-            $this->builder->setAudience($payload[Audience::NAME]);
+            $builder->setAudience($payload[Audience::NAME]);
         }
 
-        $this->builder->setExpirationTime($payload[Expiration::NAME])
+        $builder->setExpirationTime($payload[Expiration::NAME])
             ->setIssuer((string)$payload[Issuer::NAME])
             ->setIssuedAt($payload[IssuedAt::NAME])
             ->setId($payload[JwtId::NAME]);
 
         if (!empty($payload[NotBefore::NAME])) {
-            $this->builder->setNotBefore($payload[NotBefore::NAME]);
+            $builder->setNotBefore($payload[NotBefore::NAME]);
         }
 
-        $this->builder->setSubject((string)$payload[Subject::NAME]);
+        $builder->setSubject((string)$payload[Subject::NAME]);
 
-        if (isset($payload[Custom::NAME])) {
-            foreach ($payload[Custom::NAME] as $name => $value) {
-                $this->builder->addClaim($name, $value);
-            }
+        foreach ($this->extraClaims($payload) as $name => $value) {
+            $builder->addClaim($name, $value);
         }
 
-        $tokenObject = $this->builder->getToken();
+        $tokenObject = $builder->getToken();
 
         return $tokenObject->getToken();
     }

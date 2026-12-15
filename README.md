@@ -19,7 +19,7 @@ Additional JWT guard for the Phalcon authentication library [sinbadxiii/phalcon-
 ## Requirements
 Phalcon: ^5
 
-PHP: ^7.4 || ^8.1
+PHP: ^8.3 || ^8.4
 
 ## Installation
 
@@ -391,8 +391,11 @@ Attempt to authenticate a user via some credentials.
 ```php 
 // Generate a token for the user if the credentials are valid
 $token = $this->auth->attempt($credentials);
+
+// With extra claims for this token only
+$token = $this->auth->attempt($credentials, true, ['session_id' => $sessionId]);
 ```
-This will return either a jwt or `null`
+This will return either a token response or `false`
 
 ### login()
 Log a user in and return a jwt for them.
@@ -403,6 +406,9 @@ $user = User::findFirst(1);
 
 // Get the token
 $token = $this->auth->login($user);
+
+// With extra claims for this token only
+$token = $this->auth->login($user, ['session_id' => $sessionId]);
 ```
 
 ### user()
@@ -440,7 +446,11 @@ Get a token based on a given user's id.
 
 ```php 
 $token = $this->auth->tokenById(1);
+
+// With extra claims for this token only
+$token = $this->auth->tokenById(1, ['session_id' => $sessionId]);
 ```
+Returns `null` if the user is not found.
 
 ### payload()
 Get the raw JWT payload
@@ -468,9 +478,55 @@ if ($this->auth->validate($credentials)) {
 
 ### Adding custom claims
 
+You can add any claims to the token: any name, and any JSON-serializable value
+(string, number, bool, array). They are written to the token as top-level claims,
+next to the claims returned by `getJWTCustomClaims()` of your model.
+
+There are two ways to do it.
+
+**1. `claims()` — for every token issued afterwards in the request**
+
 ```php 
-$token = $this->auth->claims(['username' => 'phalconist'])->attempt($credentials);
+$token = $this->auth
+    ->claims([
+        'aud'        => [$this->request->getURI()],
+        'session_id' => $sessionId,
+        'roles'      => ['admin', 'editor'],
+    ])
+    ->attempt($credentials);
 ```
+
+Claims set via `claims()` are stored on the `jwt` service and are added to **every**
+token issued after that call in the same request, until you call `claims()` again.
+
+**2. The `$claims` argument — for a single token**
+
+```php 
+$token = $this->auth->attempt($credentials, true, ['session_id' => $sessionId]);
+$token = $this->auth->login($user, ['session_id' => $sessionId]);
+$token = $this->auth->tokenById($userId, ['session_id' => $sessionId]);
+```
+
+These claims are added only to the token being issued and override claims with
+the same name set via `claims()`.
+
+**Reading claims**
+
+```php 
+$this->auth->payload()->get('session_id');
+
+// or from a specific token
+$this->auth->setToken($token)->payload()->get('session_id');
+```
+
+**Notes**
+
+- If a claim has the same name as one from `getJWTCustomClaims()`, the value passed
+  via `claims()` or `$claims` wins.
+- Custom claims are kept when the token is refreshed with `refresh()`.
+- `iss`, `sub`, `exp`, `iat`, `nbf` and `jti` are set by the library; do not use
+  these names for your own data. `aud` may be set via `claims()` as shown above.
+- Both JWT providers (`Phalcon` and `Lcobucci`) support custom claims.
 
 ### Set the token explicitly
 

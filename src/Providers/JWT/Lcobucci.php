@@ -62,31 +62,32 @@ class Lcobucci extends AbstractProvider
     public function encode(array $payload): string
     {
         try {
+            // lcobucci/jwt builder is immutable: every call returns a new instance.
             $builder = $this->configuration->builder()
-                ->issuedBy($payload[Issuer::NAME]);
+                ->issuedBy((string) $payload[Issuer::NAME]);
 
             if (!empty($payload[Audience::NAME])) {
-                $builder->permittedFor($payload[Audience::NAME]);
+                $builder = $builder->permittedFor(...(array) $payload[Audience::NAME]);
             }
 
-            $builder->identifiedBy($payload[JwtId::NAME])
+            $builder = $builder->identifiedBy((string) $payload[JwtId::NAME])
                 ->issuedAt(
                     (new DateTimeImmutable())->setTimestamp($payload[IssuedAt::NAME])
                 )
-                ->relatedTo($payload[Subject::NAME]);
+                ->relatedTo((string) $payload[Subject::NAME]);
 
             if (!empty($payload[NotBefore::NAME])) {
-                $builder->canOnlyBeUsedAfter(
+                $builder = $builder->canOnlyBeUsedAfter(
                     (new DateTimeImmutable())->setTimestamp($payload[NotBefore::NAME])
                 );
             }
 
-            $builder->expiresAt(
+            $builder = $builder->expiresAt(
                 (new DateTimeImmutable())->setTimestamp($payload[Expiration::NAME])
             );
 
-            foreach ($payload[Custom::NAME] as $name => $value) {
-                $builder->addClaim($name, $value);
+            foreach ($this->extraClaims($payload) as $name => $value) {
+                $builder = $builder->withClaim($name, $value);
             }
 
             $token = $builder->getToken($this->configuration->signer(), $this->configuration->signingKey());
